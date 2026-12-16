@@ -57,9 +57,7 @@ docs/superpowers/
 # Claude (track shared project rules and skills, ignore personal local state)
 **/.claude/*
 !.claude/rules/
-!.claude/rules/**
 !.claude/skills/
-!.claude/skills/**
 
 # Codex / personal agent local overrides
 .codex/
