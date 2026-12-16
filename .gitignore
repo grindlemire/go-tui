@@ -54,12 +54,17 @@ docs/plans
 # Superpowers specs and plans (kept locally, not tracked)
 docs/superpowers/
 
-# Claude
-.claude/
+# Claude (track shared project rules and skills, ignore personal local state)
+**/.claude/*
+!.claude/rules/
+!.claude/rules/**
+!.claude/skills/
+!.claude/skills/**
 
-# Codex / agent local files
+# Codex / personal agent local overrides
 .codex/
-AGENTS.md
+CLAUDE.local.md
+AGENTS.local.md
 
 # Worktrees
 .worktrees/
