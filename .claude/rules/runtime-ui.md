@@ -1,6 +1,6 @@
 ---
 paths:
-  - "*.go"
+  - "/*.go"
   - "internal/layout/**"
   - "internal/markdown/**"
   - "internal/highlight/**"

@@ -36,7 +36,7 @@ cd editor/vscode && bun test         # Run VS Code TextMate grammar tests (after
   | `!` after any type, or `BREAKING CHANGE:` in the body | **major** | 0.1.0 → 1.0.0 |
 
   A breaking marker takes the project out of 0.x (`bump-minor-pre-major` is not set), so confirm with the maintainer before using one.
-- **Commit Signing**: Commits on `main` are cryptographically signed (GPG or SSH via `commit.gpgsign` / `git commit -S`). If a local `gcommit` signing wrapper exists in `PATH`, prefer it; otherwise use standard signed `git commit`. Keep machine-specific commit wrappers in `CLAUDE.local.md` or `AGENTS.local.md`.
+- **Commit Signing**: Commits on `main` are cryptographically signed (GPG or SSH via `commit.gpgsign` / `git commit -S`).
 - **CI Gates (`.github/workflows/ci.yml`)**: Every PR must pass four jobs—`test` (`go test ./...` on Linux, macOS, Windows), `lint` (`golangci-lint`), `coverage` (`go test -coverprofile=coverage.out -covermode=atomic ./...` + Codecov), and `vscode-grammar` (`bun test` in `editor/vscode`)—plus `pr-title.yml`.
 
 ## Architecture & Package Boundaries
@@ -67,7 +67,7 @@ cd editor/vscode && bun test         # Run VS Code TextMate grammar tests (after
 
 ## Scoped Subsystem Rules & Reference Docs
 
-Claude Code and Antigravity load the scoped rules below automatically when touching matching paths. Other agents should read the relevant file before modifying that subsystem:
+Claude Code loads the scoped rules below automatically when touching matching paths. Other agents should read the relevant file before modifying that subsystem:
 
 | Subsystem | Scoped Rule File | When to Read |
 | :--- | :--- | :--- |

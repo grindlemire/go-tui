@@ -6,7 +6,7 @@ paths:
   - "internal/formatter/**"
   - "internal/lsp/schema/**"
   - "cmd/tui/**"
-  - "class*.go"
+  - "/class*.go"
 ---
 
 # GSX Compiler & Tailwind Rules
