@@ -19,18 +19,18 @@ func Tabs(active int, content []*tui.Element) *tabs {
 }
 
 func (t *tabs) Render(app *tui.App) *tui.Element {
-	current := t.content[t.active].Render(app)
+	current := app.MountInstance(t, 0, t.content[t.active])
 	__tui_0 := tui.New(
 		tui.WithDisplay(tui.DisplayFlex), tui.WithDirection(tui.Column),
 	)
 	__tui_0.AddChild(current)
 	for __idx_0, el := range t.items {
 		_ = __idx_0
-		__tui_1 := el.Render(app)
+		__tui_1 := app.MountInstance(t, tui.MountKey(1, __idx_0), el)
 		__tui_0.AddChild(__tui_1)
 	}
 	if t.footer != nil {
-		__tui_2 := t.footer.Render(app)
+		__tui_2 := app.MountInstance(t, 2, t.footer)
 		__tui_0.AddChild(__tui_2)
 	}
 
