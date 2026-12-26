@@ -268,6 +268,20 @@ func (t *ANSITerminal) DisableMouseMotion() {
 	t.out.Write(t.esc.Bytes())
 }
 
+// EnableBracketedPaste makes the terminal mark pasted text.
+func (t *ANSITerminal) EnableBracketedPaste() {
+	t.esc.Reset()
+	t.esc.EnableBracketedPaste()
+	t.out.Write(t.esc.Bytes())
+}
+
+// DisableBracketedPaste disables bracketed paste.
+func (t *ANSITerminal) DisableBracketedPaste() {
+	t.esc.Reset()
+	t.esc.DisableBracketedPaste()
+	t.out.Write(t.esc.Bytes())
+}
+
 // EnableAltScroll enables alternate-scroll mode (mouse wheel -> cursor keys).
 func (t *ANSITerminal) EnableAltScroll() {
 	t.esc.Reset()

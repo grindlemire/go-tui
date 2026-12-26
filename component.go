@@ -22,6 +22,14 @@ type MouseListener interface {
 	HandleMouse(MouseEvent) bool
 }
 
+// PasteListener is implemented by components that handle pasted text.
+// HandlePaste returns true if the paste was consumed. A component that also has
+// an IsFocused() bool method only receives pastes while focused, ahead of
+// components without one. A paste nobody consumes is replayed as key events.
+type PasteListener interface {
+	HandlePaste(PasteEvent) bool
+}
+
 // Initializer is implemented by components that need setup when first mounted.
 // Init() is called once when the component first enters the tree.
 // The returned function (if non-nil) is called when the component leaves

@@ -3,10 +3,13 @@
 package tui
 
 import (
+	"bytes"
 	"os"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // stdinReader implements EventReader for a real terminal.
@@ -15,6 +18,7 @@ type stdinReader struct {
 	buf        []byte  // Read buffer for escape sequences
 	partialBuf []byte  // Buffer for incomplete UTF-8 sequences
 	pending    []Event // Parsed events waiting to be returned
+	paste      pasteDecoder
 
 	// Interrupt mechanism for blocking mode
 	interruptPipe [2]int // [0]=read, [1]=write
@@ -27,6 +31,8 @@ type stdinReader struct {
 var (
 	_ InterruptibleReader = (*stdinReader)(nil)
 	_ PausableReader      = (*stdinReader)(nil)
+
+	_ bracketedPasteReader = (*stdinReader)(nil)
 )
 
 // NewEventReader creates an EventReader for the given terminal input.
@@ -102,7 +108,7 @@ func (r *stdinReader) PollEvent(timeout time.Duration) (Event, bool) {
 	}
 
 	// Parse into events
-	events, remaining := parseInputWithRemainder(data)
+	events, remaining := r.paste.parse(data)
 	if len(remaining) > 0 {
 		r.partialBuf = make([]byte, len(remaining))
 		copy(r.partialBuf, remaining)
@@ -149,6 +155,70 @@ func (r *stdinReader) Interrupt() error {
 	}
 	_, err := syscall.Write(r.interruptPipe[1], []byte{0})
 	return err
+}
+
+func (r *stdinReader) decodesBracketedPaste() {}
+
+// pasteDecoder splits input into pastes and ordinary input. A paste is held
+// until its end marker arrives, however many reads that takes.
+type pasteDecoder struct {
+	active bool
+	buf    []byte
+}
+
+var (
+	pasteStart = []byte("\x1b[200~")
+	pasteEnd   = []byte("\x1b[201~")
+)
+
+// parse returns the events in data and any incomplete trailing bytes, which the
+// caller prepends to the next read.
+func (p *pasteDecoder) parse(data []byte) (events []Event, remaining []byte) {
+	for len(data) > 0 {
+		if p.active {
+			// The end marker may straddle the previous read.
+			from := max(len(p.buf)-len(pasteEnd)+1, 0)
+			p.buf = append(p.buf, data...)
+			i := bytes.Index(p.buf[from:], pasteEnd)
+			if i < 0 {
+				return events, nil
+			}
+			end := from + i
+			events = append(events, PasteEvent{Text: cleanPaste(p.buf[:end])})
+			data = p.buf[end+len(pasteEnd):]
+			p.active, p.buf = false, nil
+			continue
+		}
+
+		start := bytes.Index(data, pasteStart)
+		if start < 0 {
+			// A lone ESC or ESC[ may be a keypress, but a longer prefix of the
+			// start marker is a paste cut off by the read.
+			if len(data) > 2 && bytes.HasPrefix(pasteStart, data) {
+				return events, data
+			}
+			evs, rem := parseInputWithRemainder(data)
+			return append(events, evs...), rem
+		}
+		events = append(events, parseInput(data[:start])...)
+		data = data[start+len(pasteStart):]
+		p.active = true
+	}
+	return events, nil
+}
+
+// cleanPaste normalizes line endings (terminals send CR) and drops invalid
+// UTF-8 and control characters other than newline and tab.
+func cleanPaste(b []byte) string {
+	s := strings.ToValidUTF8(string(b), "")
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.ReplaceAll(s, "\r", "\n")
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // parseInputWithRemainder parses input and returns any incomplete trailing bytes.

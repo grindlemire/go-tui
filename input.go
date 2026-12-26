@@ -7,7 +7,7 @@ import (
 )
 
 // Input is a single-line text input with cursor management.
-// It implements Component, KeyListener, WatcherProvider, and Focusable interfaces.
+// It implements Component, KeyListener, PasteListener, WatcherProvider, and Focusable interfaces.
 type Input struct {
 	// Configuration (set via options, immutable after construction)
 	width             int
@@ -338,8 +338,11 @@ func (inp *Input) IsFocused() bool {
 	return inp.focused.Get()
 }
 
-// HandleEvent processes keyboard events.
+// HandleEvent processes keyboard and paste events.
 func (inp *Input) HandleEvent(e Event) bool {
+	if pe, ok := e.(PasteEvent); ok {
+		return inp.HandlePaste(pe)
+	}
 	ke, ok := e.(KeyEvent)
 	if !ok {
 		return false
@@ -374,6 +377,16 @@ func (inp *Input) KeyMap() KeyMap {
 			}
 		}),
 	}
+}
+
+// --- PasteListener Interface ---
+
+// HandlePaste inserts pasted text at the cursor. The input has one line, so
+// inner newlines and tabs become spaces.
+func (inp *Input) HandlePaste(e PasteEvent) bool {
+	text := strings.TrimRight(e.Text, "\n")
+	inp.InsertText(strings.NewReplacer("\n", " ", "\t", " ").Replace(text))
+	return true
 }
 
 // --- WatcherProvider Interface ---

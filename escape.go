@@ -218,6 +218,18 @@ func (e *escBuilder) DisableMouseMotion() {
 	e.buf = append(e.buf, '?', '1', '0', '0', '3', 'l')
 }
 
+// EnableBracketedPaste makes the terminal wrap pastes in ESC[200~ and ESC[201~.
+func (e *escBuilder) EnableBracketedPaste() {
+	e.writeCSI()
+	e.buf = append(e.buf, '?', '2', '0', '0', '4', 'h')
+}
+
+// DisableBracketedPaste disables bracketed paste.
+func (e *escBuilder) DisableBracketedPaste() {
+	e.writeCSI()
+	e.buf = append(e.buf, '?', '2', '0', '0', '4', 'l')
+}
+
 // EnableAltScroll enables alternate-scroll mode (DEC private mode 1007).
 // While on the alternate screen with mouse reporting disabled, the terminal
 // translates mouse-wheel events into cursor up/down keys. This lets the wheel

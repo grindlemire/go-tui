@@ -482,6 +482,11 @@ type MouseListener interface {
     HandleMouse(MouseEvent) bool
 }
 
+// Pasted text
+type PasteListener interface {
+    HandlePaste(PasteEvent) bool
+}
+
 // Background timers/channels
 type WatcherProvider interface {
     Watchers() []Watcher
@@ -524,6 +529,10 @@ func (c *myComp) KeyMap() tui.KeyMap {
 **KeyEvent fields:** `ke.Key`, `ke.Rune`, `ke.Mod` (ModCtrl, ModAlt, ModShift), `ke.App()`
 
 **Special keys:** `KeyUp` `KeyDown` `KeyLeft` `KeyRight` `KeyEnter` `KeyTab` `KeyEscape` `KeyBackspace` `KeyDelete` `KeyHome` `KeyEnd` `KeyPageUp` `KeyPageDown` `KeyInsert` `KeyCtrlA` through `KeyCtrlZ`, `KeyF1` through `KeyF12`
+
+### Paste
+
+A paste arrives as one `PasteEvent` with `e.Text` (newlines as `\n`) and `e.App()`. `Input` and `TextArea` insert it without submitting. Implement `HandlePaste(e tui.PasteEvent) bool` to handle it yourself; a paste nobody consumes is replayed as key events.
 
 ## Mouse Handling
 

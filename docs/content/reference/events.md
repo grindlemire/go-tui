@@ -2,7 +2,7 @@
 
 ## Overview
 
-go-tui routes terminal input through a typed event system. Keyboard presses, mouse clicks, and terminal resizes each have their own event type. Components receive these events through two interfaces: `KeyListener` for keyboard input and `MouseListener` for mouse input.
+go-tui routes terminal input through a typed event system. Keyboard presses, mouse clicks, pastes, and terminal resizes each have their own event type. Components receive these events through three interfaces: `KeyListener` for keyboard input, `MouseListener` for mouse input, and `PasteListener` for pasted text.
 
 The `KeyMap` system gives you a declarative way to bind keys to handlers. Bindings are checked in tree order, and you can control whether an event continues propagating or stops at the first match.
 
@@ -22,6 +22,8 @@ case tui.KeyEvent:
     // handle keyboard input
 case tui.MouseEvent:
     // handle mouse input
+case tui.PasteEvent:
+    // handle pasted text
 case tui.ResizeEvent:
     // handle terminal resize
 }
@@ -136,6 +138,26 @@ Represents a mouse input event. Mouse events are only delivered when mouse repor
 
 ```go
 func (e MouseEvent) App() *App
+```
+
+Returns the `App` that dispatched this event.
+
+## PasteEvent
+
+```go
+type PasteEvent struct {
+    Text string
+}
+```
+
+Text pasted into the terminal, delivered as one event. Line endings are normalized to `\n`, and control characters other than newline and tab are removed.
+
+The app turns on the terminal's bracketed paste mode by itself. Windows consoles, terminals without that mode, and custom `EventReader`s deliver a paste as individual `KeyEvent`s instead.
+
+### App
+
+```go
+func (e PasteEvent) App() *App
 ```
 
 Returns the `App` that dispatched this event.
@@ -514,6 +536,23 @@ func (a *myApp) HandleMouse(me tui.MouseEvent) bool {
 }
 ```
 
+### PasteListener
+
+```go
+type PasteListener interface {
+    HandlePaste(PasteEvent) bool
+}
+```
+
+Implement this to receive pasted text. Return `true` if the paste was consumed. `Input` and `TextArea` implement it: a paste is inserted at the cursor and never submits.
+
+```go
+func (a *myApp) HandlePaste(e tui.PasteEvent) bool {
+    a.query.Update(func(s string) string { return s + e.Text })
+    return true
+}
+```
+
 ## Click Handling
 
 For full details on ref-based click handling, see [Refs Reference](refs.md). The relevant functions:
@@ -591,6 +630,12 @@ Here's how events flow through the system.
 4. The framework walks the component tree and dispatches to each `MouseListener`.
 5. If any listener returns `true`, the event is consumed.
 6. Otherwise, the event goes to `App.Dispatch()` which does hit-testing against the element tree.
+
+**Paste events:**
+
+1. Each focused `PasteListener` is offered the paste, then each one that has no `IsFocused() bool` method. The first to return `true` consumes it.
+2. While a modal traps focus, only focused listeners are offered it.
+3. If nobody consumes it, the text is replayed as `KeyEvent`s, with newlines as `KeyEnter` and tabs as `KeyTab`.
 
 **Resize events:**
 

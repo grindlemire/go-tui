@@ -138,6 +138,8 @@ In `.gsx`:
 |-------------|-----------------------------------|
 | Enter       | Trigger `onSubmit` callback       |
 
+Pasted text is inserted at the cursor without submitting. Newlines and tabs in it become spaces.
+
 ### Programmatic Editing
 
 Move the cursor and insert text from code, for example to seed a value or build an autocomplete.
@@ -367,6 +369,8 @@ Binds the TextArea's internal reactive states to the given `App`, so that state 
 | Ctrl+J      | Insert newline character          |
 
 When `submitKey` is set to something other than `KeyEnter`, the behavior flips: Enter inserts a newline and the configured key triggers submit.
+
+Pasted text is inserted at the cursor, newlines included, without submitting. Tabs in it become four spaces.
 
 ### Cursor
 

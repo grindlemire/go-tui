@@ -14,6 +14,33 @@ type mouseMotionReader interface {
 	setMouseMotion(enabled bool)
 }
 
+// bracketedPasteTerminal is implemented by terminals that can mark pastes.
+type bracketedPasteTerminal interface {
+	EnableBracketedPaste()
+	DisableBracketedPaste()
+}
+
+// bracketedPasteReader is implemented by readers that decode paste markers.
+// Without one the markers would surface as stray input, so the mode stays off.
+type bracketedPasteReader interface {
+	decodesBracketedPaste()
+}
+
+func (a *App) setBracketedPaste(enabled bool) {
+	pt, ok := a.terminal.(bracketedPasteTerminal)
+	if !ok {
+		return
+	}
+	if _, ok := a.reader.(bracketedPasteReader); !ok {
+		return
+	}
+	if enabled {
+		pt.EnableBracketedPaste()
+	} else {
+		pt.DisableBracketedPaste()
+	}
+}
+
 // enableInputReporting turns on the input-reporting mode appropriate for the
 // run. With mouse enabled we report mouse events (clicks, wheel). With mouse
 // disabled in full-screen mode we instead enable alternate-scroll, so the mouse
@@ -23,7 +50,10 @@ type mouseMotionReader interface {
 // to gate alternate-scroll on, and we leave the wheel to the host terminal so
 // scrollback stays usable. Dynamic alternate-screen overlays are left alone too;
 // alternate-scroll tracks the base full-screen mode only.
+//
+// Bracketed paste is on in every mode.
 func (a *App) enableInputReporting() {
+	a.setBracketedPaste(true)
 	if a.mouseEnabled {
 		a.terminal.EnableMouse()
 		if a.mouseMotion {
@@ -39,6 +69,7 @@ func (a *App) enableInputReporting() {
 // disableInputReporting undoes enableInputReporting, matching the same mode
 // selection so we only disable what we turned on.
 func (a *App) disableInputReporting() {
+	a.setBracketedPaste(false)
 	if a.mouseEnabled {
 		if a.mouseMotion {
 			a.setMouseMotion(false)

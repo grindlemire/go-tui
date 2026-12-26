@@ -10,7 +10,7 @@ The framework discovers these interfaces through type assertions during the moun
 2. `Initializer.Init` -- run setup logic, capture cleanup function
 3. `Component.Render` -- produce the element tree
 4. `WatcherProvider.Watchers` -- discover and start background watchers
-5. `KeyListener.KeyMap` and `MouseListener.HandleMouse` -- discovered during event dispatch via tree walks
+5. `KeyListener.KeyMap`, `MouseListener.HandleMouse`, and `PasteListener.HandlePaste` -- discovered during event dispatch via tree walks
 
 On subsequent renders (cached mount), the framework calls `PropsUpdater.UpdateProps` (if implemented), re-calls `AppBinder.BindApp`, then `Render`.
 
@@ -98,6 +98,25 @@ func (c *counter) HandleMouse(me tui.MouseEvent) bool {
             c.count.Update(func(v int) int { return v - 1 })
         }),
     )
+}
+```
+
+## PasteListener
+
+```go
+type PasteListener interface {
+    HandlePaste(PasteEvent) bool
+}
+```
+
+Handles pasted text. Return `true` if the paste was consumed. A component that also has an `IsFocused() bool` method only receives pastes while focused, ahead of components without one. A paste nobody consumes is replayed as key events.
+
+**When to implement:** When your component takes text through its own key bindings instead of `Input` or `TextArea`, which already handle pastes.
+
+```go
+func (s *search) HandlePaste(e tui.PasteEvent) bool {
+    s.query.Update(func(q string) string { return q + e.Text })
+    return true
 }
 ```
 
@@ -404,6 +423,7 @@ During event dispatch (tree walk):
 
 - **KeyListener** -- checked on each component in the tree for key bindings
 - **MouseListener** -- checked on each component in the tree for mouse handling
+- **PasteListener** -- checked on each component in the tree for paste handling
 
 During root setup:
 

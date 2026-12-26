@@ -5,6 +5,7 @@ package tui
 // (legacy), then falls through to the focus manager.
 // MouseEvent is translated for inline mode, dispatched to MouseListener components,
 // then hit-tested against elements.
+// PasteEvent goes to PasteListener components, or is replayed as key events.
 // ResizeEvent updates buffer dimensions.
 // UpdateEvent executes the queued closure.
 // Returns true if the event was consumed.
@@ -76,6 +77,10 @@ func (a *App) Dispatch(event Event) bool {
 		}
 		return false
 
+	case PasteEvent:
+		e.app = a
+		return a.dispatchPaste(e)
+
 	case ResizeEvent:
 		if a.inAlternateScreen {
 			a.buffer.Resize(e.Width, e.Height)
@@ -114,6 +119,51 @@ func (a *App) focusAt(x, y int) {
 			return
 		}
 	}
+}
+
+// dispatchPaste offers a paste to the focused PasteListener, then to listeners
+// that have no focus state. Unconsumed text is replayed as key events, so
+// components that only bind keys still receive it.
+func (a *App) dispatchPaste(e PasteEvent) bool {
+	var focused, unfocusable []PasteListener
+	walkComponents(a.rootComponent, a.root, func(comp Component) {
+		pl, ok := comp.(PasteListener)
+		if !ok {
+			return
+		}
+		if fq, ok := comp.(focusQuerier); !ok {
+			unfocusable = append(unfocusable, pl)
+		} else if fq.IsFocused() {
+			focused = append(focused, pl)
+		}
+	})
+	// A modal that traps focus keeps pastes from the components behind it.
+	if a.focus.scope != nil {
+		unfocusable = nil
+	}
+	for _, pl := range append(focused, unfocusable...) {
+		if pl.HandlePaste(e) {
+			return true
+		}
+	}
+	if a.focus.Dispatch(e) {
+		return true
+	}
+
+	consumed := false
+	for _, r := range e.Text {
+		ke := KeyEvent{Key: KeyRune, Rune: r}
+		switch r {
+		case '\n':
+			ke = KeyEvent{Key: KeyEnter}
+		case '\t':
+			ke = KeyEvent{Key: KeyTab}
+		}
+		if a.Dispatch(ke) {
+			consumed = true
+		}
+	}
+	return consumed
 }
 
 // dispatchMouseToComponents walks the component tree and dispatches a mouse

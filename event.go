@@ -59,6 +59,23 @@ func (e KeyEvent) Char() rune {
 	return 0
 }
 
+// PasteEvent carries text pasted into the terminal as one event, so newlines
+// in it are not mistaken for the Enter key. Terminals without bracketed paste
+// (and Windows consoles) deliver pastes as KeyEvents instead.
+type PasteEvent struct {
+	// Text is the pasted text. Line endings are normalized to "\n", and control
+	// characters other than newline and tab are removed.
+	Text string
+
+	// app is the App that dispatched this event. Set by the event loop.
+	app *App
+}
+
+// App returns the App that dispatched this event.
+func (e PasteEvent) App() *App { return e.app }
+
+func (PasteEvent) isEvent() {}
+
 // ResizeEvent is emitted when the terminal is resized.
 type ResizeEvent struct {
 	Width  int

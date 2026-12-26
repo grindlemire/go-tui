@@ -7,7 +7,7 @@ import (
 )
 
 // TextArea is a multi-line text input with word wrapping and cursor management.
-// It implements Component, KeyListener, WatcherProvider, and Focusable interfaces.
+// It implements Component, KeyListener, PasteListener, WatcherProvider, and Focusable interfaces.
 type TextArea struct {
 	// Configuration (set via options, immutable after construction)
 	width             int
@@ -314,8 +314,11 @@ func (t *TextArea) IsFocused() bool {
 	return t.focused.Get()
 }
 
-// HandleEvent processes keyboard events.
+// HandleEvent processes keyboard and paste events.
 func (t *TextArea) HandleEvent(e Event) bool {
+	if pe, ok := e.(PasteEvent); ok {
+		return t.HandlePaste(pe)
+	}
 	ke, ok := e.(KeyEvent)
 	if !ok {
 		return false
@@ -371,6 +374,15 @@ func (t *TextArea) KeyMap() KeyMap {
 	)
 
 	return km
+}
+
+// --- PasteListener Interface ---
+
+// HandlePaste inserts pasted text at the cursor, newlines included, without
+// submitting. Tabs become four spaces, since a cell cannot hold a tab.
+func (t *TextArea) HandlePaste(e PasteEvent) bool {
+	t.InsertText(strings.ReplaceAll(e.Text, "\t", "    "))
+	return true
 }
 
 // --- WatcherProvider Interface ---

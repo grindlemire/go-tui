@@ -208,6 +208,21 @@ Return `true` from `HandleMouse` to indicate you handled the event. Return `fals
 
 `MouseDrag` reports motion while a button is held. Motion with no button held (`MouseMove`) only arrives once motion is on. The app turns it on by itself the first time an element uses `onMouseEnter`, `onMouseLeave`, or a `hover:` class; pass `tui.WithMouseMotion()` to get moves without any hover. See [Hover](hover).
 
+## Pasted Text
+
+Text pasted into the terminal arrives as one `PasteEvent`, so a newline in it is not mistaken for Enter. `Input` and `TextArea` insert the text at the cursor and never submit it. `Input` turns newlines into spaces, since it has one line.
+
+To handle pastes in your own component, implement `PasteListener`:
+
+```go
+func (s *search) HandlePaste(e tui.PasteEvent) bool {
+    s.query.Update(func(q string) string { return q + e.Text })
+    return true
+}
+```
+
+If no component consumes a paste, its text is replayed as key events, with newlines as Enter.
+
 ## Click Handling with Refs
 
 Raw `X`/`Y` coordinates are cumbersome to work with directly. The `HandleClicks` helper does ref-based hit testing, so you can bind click handlers to specific elements without manual coordinate math.
