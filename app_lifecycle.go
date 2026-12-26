@@ -185,19 +185,11 @@ func (a *App) printAboveStyledFormatted(async, trailingNewline bool, format stri
 }
 
 func (a *App) printAboveStyledRaw(content string) {
-	if a.inlineStartRow < 1 {
-		return
-	}
-	a.ensureInlineSession()
-	a.inlineSession.ensureInitialized(&a.inlineLayout, a.inlineStartRow)
-
-	// Finalize any in-progress streaming partial line first.
-	a.inlineSession.finalizePartial(&a.inlineLayout)
-
-	width, _ := a.terminal.Size()
-	a.inlineSession.appendStyledText(&a.inlineLayout, a.inlineStartRow, width, content)
-
-	a.MarkDirty()
+	a.appendInline(func(s *inlineSession, layout *inlineLayoutState, width int) {
+		// Finalize any in-progress streaming partial line first.
+		s.finalizePartial(layout)
+		s.appendStyledText(layout, layout.historyCapacity, width, content)
+	})
 }
 
 // PrintAboveElement renders a Viewable and inserts the resulting rows into
@@ -214,34 +206,21 @@ func (a *App) PrintAboveElement(v Viewable) {
 	if el == nil {
 		return
 	}
-	if a.inlineStartRow < 1 {
-		return
-	}
-	a.ensureInlineSession()
-	a.inlineSession.ensureInitialized(&a.inlineLayout, a.inlineStartRow)
+	a.appendInline(func(s *inlineSession, layout *inlineLayoutState, width int) {
+		// Finalize any in-progress streaming partial line first.
+		s.finalizePartial(layout)
 
-	// Finalize any in-progress streaming partial line first.
-	a.inlineSession.finalizePartial(&a.inlineLayout)
-
-	width, _ := a.terminal.Size()
-	caps := a.terminal.Caps()
-	buf, height := renderElementToBuffer(el, width, caps)
-	if height == 0 {
-		return
-	}
-
-	esc := newEscBuilder(256)
-	var seq strings.Builder
-	for row := range height {
-		line := bufferRowToANSI(buf, row, esc, caps)
-		a.inlineSession.appendRow(&seq, &a.inlineLayout, line)
-	}
-
-	if seq.Len() > 0 {
-		a.terminal.WriteDirect([]byte(seq.String()))
-	}
-
-	a.MarkDirty()
+		caps := a.terminal.Caps()
+		buf, height := renderElementToBuffer(el, width, caps)
+		esc := newEscBuilder(256)
+		var seq strings.Builder
+		for row := range height {
+			s.appendRow(&seq, layout, bufferRowToANSI(buf, row, esc, caps))
+		}
+		if seq.Len() > 0 {
+			a.terminal.WriteDirect([]byte(seq.String()))
+		}
+	})
 }
 
 // QueuePrintAboveElement is the goroutine-safe version of PrintAboveElement.
@@ -258,7 +237,9 @@ func (a *App) QueuePrintAboveElement(v Viewable) {
 
 // SetInlineHeight changes the inline widget height at runtime.
 // Only works in inline mode (WithInlineHeight was used at creation).
-// The height change takes effect immediately.
+// The height change takes effect immediately. A shrinking widget keeps its top
+// row, leaving blank rows below it. Growth and output above the widget use
+// those rows up before any history scrolls away.
 // Should be called from render functions or the main event loop.
 func (a *App) SetInlineHeight(rows int) {
 	if a.inlineHeight == 0 {
@@ -284,7 +265,7 @@ func (a *App) SetInlineHeight(rows int) {
 
 	oldHeight := a.inlineHeight
 	oldStartRow := a.inlineStartRow
-	newStartRow := termHeight - rows
+	newStartRow := min(oldStartRow, termHeight-rows)
 
 	debug.Log("SetInlineHeight: changing from %d to %d (termHeight=%d, width=%d)", oldHeight, rows, termHeight, width)
 	a.ensureInlineSession()
@@ -293,6 +274,7 @@ func (a *App) SetInlineHeight(rows int) {
 
 	a.inlineHeight = rows
 	a.inlineStartRow = newStartRow
+	a.inlineLayout.rowsBelow = termHeight - newStartRow - rows
 	a.buffer.Resize(width, rows)
 	a.needsFullRedraw = true // Terminal position shifted, need full redraw
 	debug.Log("SetInlineHeight: buffer resized, new inlineStartRow=%d, needsFullRedraw=true", a.inlineStartRow)
@@ -308,19 +290,42 @@ func (a *App) InlineHeight() int {
 // the user to scroll back through history with their terminal's scroll feature.
 // Must be called from the main event loop.
 func (a *App) printAboveRaw(content string) {
-	if a.inlineStartRow < 1 {
-		return // No room above widget
+	a.appendInline(func(s *inlineSession, layout *inlineLayoutState, width int) {
+		// Finalize any in-progress streaming partial line first.
+		s.finalizePartial(layout)
+		s.appendText(layout, layout.historyCapacity, width, content)
+	})
+}
+
+// appendInline runs fn to append history rows above the widget. All appends go
+// through it: rows added while there is room below the widget push it down, so
+// the start row has to follow.
+func (a *App) appendInline(fn func(s *inlineSession, layout *inlineLayoutState, width int)) {
+	width, termHeight := a.terminal.Size()
+	rowsBelow := max(termHeight-a.inlineStartRow-a.inlineHeight, 0)
+	if a.inlineHeight == 0 || a.inlineStartRow+rowsBelow < 1 {
+		return // No room for history
 	}
 	a.ensureInlineSession()
-	a.inlineSession.ensureInitialized(&a.inlineLayout, a.inlineStartRow)
 
-	// Finalize any in-progress streaming partial line first.
-	a.inlineSession.finalizePartial(&a.inlineLayout)
+	// A terminal resize left stale widget rows above the new position. Clear
+	// them now, since the next frame would clear the appended rows with them.
+	if a.inlineClearPending {
+		a.inlineSession.clearWidgetArea(a.inlineClearFromRow, a.inlineStartRow-a.inlineClearFromRow)
+		a.inlineClearPending = false
+	}
 
-	width, _ := a.terminal.Size()
-	a.inlineSession.appendText(&a.inlineLayout, a.inlineStartRow, width, content)
+	layout := &a.inlineLayout
+	a.inlineSession.ensureInitialized(layout, a.inlineStartRow)
+	if !layout.valid {
+		layout.resetConservativeFull(a.inlineStartRow)
+	}
+	layout.widgetRows = a.inlineHeight
+	layout.rowsBelow = rowsBelow
 
-	// Mark dirty to ensure consistent state
+	fn(a.inlineSession, layout, width)
+
+	a.inlineStartRow = layout.historyCapacity
 	a.MarkDirty()
 }
 

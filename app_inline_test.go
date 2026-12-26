@@ -603,7 +603,7 @@ func TestSetInlineHeight_InlineHeightAndStartRowCorrect(t *testing.T) {
 			startHeight: 5,
 			newHeight:   3,
 			wantHeight:  3,
-			wantStart:   21,
+			wantStart:   19,
 		},
 		"cap to terminal height": {
 			termHeight:  10,

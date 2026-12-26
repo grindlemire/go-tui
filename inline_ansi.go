@@ -31,6 +31,15 @@ func inlineAppendScrollUp(seq *strings.Builder, topRow, bottomRow, n int) {
 	seq.WriteString("\033[r")
 }
 
+// inlineAppendScrollDown scrolls the given rows down by one, dropping the
+// bottom row and leaving a blank row at the top.
+func inlineAppendScrollDown(seq *strings.Builder, topRow, bottomRow int) {
+	if topRow < 0 || topRow >= bottomRow {
+		return
+	}
+	fmt.Fprintf(seq, "\033[%d;%dr\033[%d;1H\033M\033[r", topRow+1, bottomRow+1, topRow+1)
+}
+
 func inlineAppendClearRows(seq *strings.Builder, startRow, count int) {
 	if startRow < 0 || count < 1 {
 		return

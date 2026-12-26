@@ -235,7 +235,7 @@ Disables framework-driven cursor placement. By default the App moves the real te
 func WithInlineHeight(rows int) AppOption
 ```
 
-Enables inline widget mode. The app manages only the bottom N rows of the terminal, and normal terminal output is preserved above. Must be at least 1.
+Enables inline widget mode. The app manages only N rows, starting at the bottom of the terminal, and normal terminal output is preserved above. Must be at least 1.
 
 In inline mode:
 - Alternate screen is not used, so terminal history is preserved
@@ -678,7 +678,7 @@ go func() {
 func (a *App) SetInlineHeight(rows int)
 ```
 
-Changes the inline widget height at runtime. The height change takes effect immediately. Capped at terminal height, minimum of 1. Should be called from render functions or the main event loop.
+Changes the inline widget height at runtime. The height change takes effect immediately. A shrinking widget stays directly under the output above it, leaving blank rows below that later output or growth fills first. Capped at terminal height, minimum of 1. Should be called from render functions or the main event loop.
 
 ### InlineHeight
 

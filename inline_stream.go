@@ -26,11 +26,9 @@ func (w *inlineStreamWriter) Write(p []byte) (int, error) {
 	copy(data, p)
 
 	w.app.QueueUpdate(func() {
-		w.app.ensureInlineSession()
-		w.app.inlineSession.ensureInitialized(&w.app.inlineLayout, w.app.inlineStartRow)
-		width, _ := w.app.terminal.Size()
-		w.app.inlineSession.appendBytes(&w.app.inlineLayout, w.app.inlineStartRow, width, data)
-		w.app.MarkDirty()
+		w.app.appendInline(func(s *inlineSession, layout *inlineLayoutState, width int) {
+			s.appendBytes(layout, layout.historyCapacity, width, data)
+		})
 	})
 	return len(p), nil
 }

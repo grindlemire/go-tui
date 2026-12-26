@@ -67,6 +67,8 @@ func (a *App) resumeTerminal() {
 		if a.savedInlineHeight > 0 {
 			_, termHeight := a.terminal.Size()
 			a.savedInlineStartRow = max(termHeight-a.savedInlineHeight, 0)
+			a.savedInlineLayout.invalidate(a.savedInlineStartRow)
+			a.savedInlineLayout.rowsBelow = 0
 		}
 		a.terminal.EnterAltScreen()
 		a.terminal.Clear()
@@ -75,6 +77,10 @@ func (a *App) resumeTerminal() {
 		// Recalculate where the widget should be drawn.
 		_, termHeight := a.terminal.Size()
 		a.inlineStartRow = max(termHeight-a.inlineHeight, 0)
+		// The rows above now hold shell output, so output must scroll them
+		// away rather than fill rows the old layout counted as blank.
+		a.inlineLayout.invalidate(a.inlineStartRow)
+		a.inlineLayout.rowsBelow = 0
 		// The shell may have scrolled the screen while stopped, so a clear
 		// marker recorded before suspension no longer describes what is there.
 		a.inlineClearPending = false

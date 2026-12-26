@@ -4,7 +4,7 @@
 
 By default, go-tui takes over the full terminal using the alternate screen buffer. Your app gets a clean canvas, and when it exits, the user's previous terminal content reappears untouched. This works well for most apps, but sometimes you want your UI to coexist with normal terminal output. A chat input that sits at the bottom while messages scroll above, or a progress bar that doesn't erase your command history.
 
-Inline mode gives you that. Instead of using the alternate screen, your app occupies a fixed number of rows at the bottom of the terminal. Everything above those rows behaves like a normal terminal: text scrolls up into scrollback, and users can scroll back through history with their terminal's native scroll.
+Inline mode gives you that. Instead of using the alternate screen, your app occupies a few rows, starting at the bottom of the terminal. Everything above those rows behaves like a normal terminal: text scrolls up into scrollback, and users can scroll back through history with their terminal's native scroll.
 
 You can also switch between the two modes at runtime. A chat app might run inline for typing, then jump to the alternate screen for a settings panel.
 
@@ -41,7 +41,7 @@ func main() {
 }
 ```
 
-The number you pass is how many rows your widget occupies at the bottom of the terminal. The rest of the terminal remains available for scrollback content.
+The number you pass is how many rows your widget occupies. It starts at the bottom of the terminal. The rest of the terminal remains available for scrollback content.
 
 A few things change when inline mode is active:
 
@@ -142,6 +142,8 @@ func (c *chatInput) updateHeight() {
 ```
 
 Call `SetInlineHeight` from render methods or the event loop. The change takes effect immediately: the buffer resizes and the widget redraws at its new position.
+
+A shrinking widget stays directly under the output above it, and the rows it gave up stay blank below it. New output pushes the widget back down into those rows, and a growing widget uses them first. Output only scrolls away once the widget is at the bottom of the terminal again.
 
 `InlineHeight()` returns the current height (or 0 if the app is not in inline mode):
 

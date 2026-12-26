@@ -67,8 +67,10 @@ func (a *App) ExitAlternateScreen() error {
 
 	// Reconfigure buffer for restored mode
 	if a.inlineHeight > 0 {
-		// Inline mode: recalculate start row, resize buffer to inline height
-		a.inlineStartRow = max(height-a.inlineHeight, 0)
+		// Inline mode: keep the start row unless the terminal got too short
+		// for it, resize buffer to inline height
+		a.inlineStartRow = max(min(a.savedInlineStartRow, height-a.inlineHeight), 0)
+		a.inlineLayout.rowsBelow = max(height-a.inlineStartRow-a.inlineHeight, 0)
 		a.inlineLayout.clamp(a.inlineStartRow)
 		a.buffer.Resize(width, a.inlineHeight)
 	} else {

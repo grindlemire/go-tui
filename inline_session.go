@@ -19,6 +19,11 @@ type inlineLayoutState struct {
 	visibleRows int
 	// Whether the geometry is trustworthy for precise operations.
 	valid bool
+
+	// Rows the widget occupies, and blank rows below it left by a shrink.
+	// Appended rows push the widget down into the blank ones.
+	widgetRows int
+	rowsBelow  int
 }
 
 func newInlineLayoutState(historyCapacity int) inlineLayoutState {
@@ -110,7 +115,7 @@ func (s *inlineSession) invalidateForWidth(layout *inlineLayoutState, historyCap
 }
 
 func (s *inlineSession) appendText(layout *inlineLayoutState, historyCapacity, width int, content string) {
-	if historyCapacity < 1 {
+	if historyCapacity+layout.rowsBelow < 1 {
 		layout.resetEmpty(historyCapacity)
 		return
 	}
@@ -141,7 +146,7 @@ func (s *inlineSession) appendText(layout *inlineLayoutState, historyCapacity, w
 
 // appendStyledText is like appendText but preserves ANSI escape sequences.
 func (s *inlineSession) appendStyledText(layout *inlineLayoutState, historyCapacity, width int, content string) {
-	if historyCapacity < 1 {
+	if historyCapacity+layout.rowsBelow < 1 {
 		layout.resetEmpty(historyCapacity)
 		return
 	}
@@ -173,7 +178,7 @@ func (s *inlineSession) appendStyledText(layout *inlineLayoutState, historyCapac
 // the current partial line as a permanent row. Lines that reach terminal width
 // are auto-wrapped.
 func (s *inlineSession) appendBytes(layout *inlineLayoutState, historyCapacity, width int, data []byte) {
-	if historyCapacity < 1 || width < 1 {
+	if historyCapacity+layout.rowsBelow < 1 || width < 1 {
 		return
 	}
 	if !layout.valid {
@@ -267,6 +272,9 @@ func (s *inlineSession) finalizePartial(layout *inlineLayoutState) {
 }
 
 func (s *inlineSession) appendRow(seq *strings.Builder, layout *inlineLayoutState, row string) {
+	if layout.rowsBelow > 0 && layout.contentStartRow+layout.visibleRows >= layout.historyCapacity {
+		s.pushWidgetDown(seq, layout)
+	}
 	historyCapacity := layout.historyCapacity
 	if historyCapacity < 1 {
 		return
@@ -310,6 +318,19 @@ func (s *inlineSession) appendRow(seq *strings.Builder, layout *inlineLayoutStat
 	layout.clamp(historyCapacity)
 }
 
+// pushWidgetDown moves the painted widget down one row, opening a blank history
+// row above it. Scrolling the rows in place avoids an erase and repaint.
+func (s *inlineSession) pushWidgetDown(seq *strings.Builder, layout *inlineLayoutState) {
+	top := layout.historyCapacity
+	inlineAppendScrollDown(seq, top, top+layout.widgetRows)
+	layout.historyCapacity++
+	layout.rowsBelow--
+	if layout.visibleRows == 0 {
+		layout.contentStartRow = layout.historyCapacity
+	}
+}
+
+// resize clears the widget and moves the history boundary to newStartRow.
 func (s *inlineSession) resize(layout *inlineLayoutState, oldStartRow, oldHeight, newStartRow int) {
 	s.clearWidgetArea(oldStartRow, oldHeight)
 

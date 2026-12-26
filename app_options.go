@@ -189,8 +189,8 @@ func WithCursor() AppOption {
 }
 
 // WithInlineHeight enables inline widget mode.
-// The TUI manages only the bottom N rows of the terminal, allowing normal
-// terminal output above. Use PrintAbove() or PrintAboveln() to print
+// The TUI manages only N rows, starting at the bottom of the terminal, allowing
+// normal terminal output above. Use PrintAbove() or PrintAboveln() to print
 // scrolling content above the widget.
 // For goroutine-safe queued writes, use QueuePrintAbove() /
 // QueuePrintAboveln().

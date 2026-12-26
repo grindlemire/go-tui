@@ -211,6 +211,11 @@ func (a *App) readInputEvents() {
 func (a *App) syncInlineGeometryOnResize(width, termHeight int) {
 	oldStart := a.inlineStartRow
 	a.inlineStartRow = max(termHeight-a.inlineHeight, 0)
+	if a.inlineLayout.rowsBelow > 0 {
+		// A shrink left the widget above the bottom: keep it under the history.
+		a.inlineStartRow = min(oldStart, a.inlineStartRow)
+		a.inlineLayout.rowsBelow = max(termHeight-a.inlineStartRow-a.inlineHeight, 0)
+	}
 	// Terminal grew: the old widget band sits above the new start row and must
 	// be cleared on the next full redraw. Min across rapid resize events: the
 	// band may sit anywhere down to the lowest start row since the last paint.
