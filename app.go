@@ -38,6 +38,7 @@ type App struct {
 	merged           chan Event  // Fan-in of inputEvents + updates with input priority
 	watcherQueue     chan func() // Bridge channel for Watcher interface compatibility
 	stopCh           chan struct{}
+	wake             chan struct{} // Buffered(1); MarkDirty signals it so an idle Run loop paints
 	stopped          bool
 	stopOnce         sync.Once
 	closeOnce        sync.Once
@@ -150,6 +151,7 @@ func NewApp(opts ...AppOption) (*App, error) {
 		reader:         reader,
 		focus:          focus,
 		stopCh:         make(chan struct{}),
+		wake:           make(chan struct{}, 1),
 		stopped:        false,
 		inputLatency:   InputLatencyBlocking,  // Default: block until input arrives
 		frameDuration:  16 * time.Millisecond, // Default ~60fps
@@ -251,6 +253,7 @@ func NewAppWithReader(reader EventReader, opts ...AppOption) (*App, error) {
 		reader:         reader,
 		focus:          focus,
 		stopCh:         make(chan struct{}),
+		wake:           make(chan struct{}, 1),
 		stopped:        false,
 		inputLatency:   InputLatencyBlocking,  // Default: block until input arrives
 		frameDuration:  16 * time.Millisecond, // Default ~60fps

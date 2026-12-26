@@ -1,5 +1,7 @@
 package tui
 
+import "unicode/utf8"
+
 // GetRoot implements Viewable. Returns the element itself.
 func (e *Element) GetRoot() *Element { return e }
 
@@ -265,6 +267,9 @@ func (e *Element) Component() Component {
 func StringWidth(s string) int { return stringWidth(s) }
 
 func stringWidth(s string) int {
+	if isASCII(s) {
+		return len(s)
+	}
 	width := 0
 	for len(s) > 0 {
 		_, cw, size := nextCluster(s)
@@ -275,4 +280,13 @@ func stringWidth(s string) int {
 		s = s[size:]
 	}
 	return width
+}
+
+func isASCII(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }

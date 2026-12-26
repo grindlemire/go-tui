@@ -6,6 +6,10 @@ func (a *App) MarkDirty() {
 		panic("tui: nil app in MarkDirty")
 	}
 	a.dirty.Store(true)
+	select {
+	case a.wake <- struct{}{}:
+	default: // a wake-up is already pending
+	}
 }
 
 func (a *App) checkAndClearDirty() bool {

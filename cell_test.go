@@ -520,3 +520,16 @@ func TestRuneWidth_EmojiRangeValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestRuneRanges_SortedAboveFirstWideRune(t *testing.T) {
+	// inRuneRanges stops early, and callers skip runes below firstWideRune.
+	for name, ranges := range map[string][]runeRange{"eastAsian": eastAsianWideRanges, "emoji": emojiWideRanges} {
+		prev := rune(firstWideRune - 1)
+		for _, rr := range ranges {
+			if rr.min <= prev || rr.max < rr.min {
+				t.Errorf("%s: range %U..%U is out of order after %U", name, rr.min, rr.max, prev)
+			}
+			prev = rr.max
+		}
+	}
+}

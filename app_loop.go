@@ -69,7 +69,8 @@ func (a *App) Open() (retErr error) {
 
 // Run starts the main event loop. Blocks until Stop() is called or SIGINT received.
 // This is equivalent to calling Open(), running a frame-timed loop with
-// Dispatch/Render, and calling Close(). For custom event loops, use
+// Dispatch/Render, and calling Close(). The loop sleeps while there are no
+// events and nothing is dirty. For custom event loops, use
 // Open/Events/Dispatch/Render/Close directly.
 func (a *App) Run() error {
 	if err := a.Open(); err != nil && err != ErrAlreadyOpen {
@@ -78,11 +79,23 @@ func (a *App) Run() error {
 	defer a.Close()
 
 	for {
+		var moves moveCoalescer
+
+		// Nothing to paint: sleep until an event or MarkDirty.
+		if !a.dirty.Load() {
+			select {
+			case ev := <-a.merged:
+				a.dispatchCoalescing(ev, &moves)
+			case <-a.wake:
+			case <-a.stopCh:
+				return nil
+			}
+		}
+
 		frameStart := time.Now()
 		eventDeadline := frameStart.Add(a.frameDuration / 2)
 
 		// Drain events for up to half the frame budget
-		var moves moveCoalescer
 	drain:
 		for time.Now().Before(eventDeadline) {
 			select {

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -204,5 +205,15 @@ func TestClusterRuneStarts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGraphemeExtend_FastPathMatchesTables(t *testing.T) {
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		want := (r >= 0x1F3FB && r <= 0x1F3FF) ||
+			unicode.In(r, unicode.Mn, unicode.Me, unicode.Mc, unicode.Join_Control, unicode.Variation_Selector)
+		if got := graphemeExtend(r); got != want {
+			t.Fatalf("graphemeExtend(%U) = %v, want %v", r, got, want)
+		}
 	}
 }
