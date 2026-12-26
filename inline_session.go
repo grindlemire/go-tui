@@ -317,8 +317,13 @@ func (s *inlineSession) resize(layout *inlineLayoutState, oldStartRow, oldHeight
 	newHistoryCap := normalizeHistoryCapacity(newStartRow)
 
 	if !layout.valid {
-		layout.clamp(newHistoryCap)
-		return
+		if newHistoryCap >= oldHistoryCap {
+			layout.clamp(newHistoryCap)
+			return
+		}
+		// Rows of unknown content are about to be covered: treat them all as
+		// history so they scroll away instead of being painted over.
+		layout.resetConservativeFull(oldHistoryCap)
 	}
 
 	layout.clamp(oldHistoryCap)
@@ -341,8 +346,9 @@ func (s *inlineSession) clearWidgetArea(startRow, height int) {
 }
 
 // consumeForGrowth removes rows from the history region when the widget grows.
-// Rows are consumed from top blanks first; once exhausted, oldest content rows
-// are scrolled into terminal scrollback.
+// Blank rows left below the content by an earlier shrink go first, then top
+// blanks; once exhausted, oldest content rows are scrolled into terminal
+// scrollback.
 func (s *inlineSession) consumeForGrowth(layout *inlineLayoutState, historyCapacity, lines int) {
 	if historyCapacity < 1 || lines < 1 {
 		return
@@ -351,7 +357,8 @@ func (s *inlineSession) consumeForGrowth(layout *inlineLayoutState, historyCapac
 		return
 	}
 
-	remaining := lines
+	bottomBlanks := historyCapacity - (layout.contentStartRow + layout.visibleRows)
+	remaining := lines - min(max(bottomBlanks, 0), lines)
 	var seq strings.Builder
 
 	for remaining > 0 {

@@ -535,6 +535,52 @@ func TestSetInlineHeight_SubmitShrinkThenAppend_KeepsChronology(t *testing.T) {
 	}
 }
 
+func TestSetInlineHeight_GrowAfterShrink_ReusesBlankRows(t *testing.T) {
+	// A dropdown opening and closing must not push more history away each time.
+	app, emu := newInlineTestApp(30, 14, 3)
+	for i := range 14 {
+		app.printAboveRaw(fmt.Sprintf("line%d\n", i))
+	}
+	app.SetInlineHeight(6)
+	scrolled := len(emu.Scrollback())
+
+	for range 3 {
+		app.SetInlineHeight(3)
+		app.SetInlineHeight(6)
+	}
+	if got := len(emu.Scrollback()); got != scrolled {
+		t.Errorf("scrollback grew from %d to %d rows\n%s", scrolled, got, emu.DumpState())
+	}
+
+	// Growing past the blank rows scrolls only the difference.
+	app.SetInlineHeight(3)
+	app.SetInlineHeight(8)
+	if got := len(emu.Scrollback()); got != scrolled+2 {
+		t.Errorf("scrollback = %d rows, want %d\n%s", got, scrolled+2, emu.DumpState())
+	}
+	if got := emu.ScreenRow(app.inlineStartRow - 1); got != "line13" {
+		t.Errorf("row above widget = %q, want line13\n%s", got, emu.DumpState())
+	}
+}
+
+func TestSetInlineHeight_GrowAfterWidthChange_KeepsHistory(t *testing.T) {
+	app, emu := newInlineTestApp(30, 14, 3)
+	for i := range 14 {
+		app.printAboveRaw(fmt.Sprintf("line%d\n", i))
+	}
+	app.invalidateInlineLayoutForWidthChange(app.inlineStartRow)
+	app.SetInlineHeight(6)
+	app.MarkDirty()
+	app.Render()
+
+	seen := emu.ScrollbackString() + "\n" + emu.ScreenString()
+	for i := range 14 {
+		if want := fmt.Sprintf("line%d", i); !strings.Contains(seen, want) {
+			t.Errorf("%s was painted over\n%s", want, emu.DumpState())
+		}
+	}
+}
+
 func TestSetInlineHeight_InlineHeightAndStartRowCorrect(t *testing.T) {
 	type tc struct {
 		termHeight  int
