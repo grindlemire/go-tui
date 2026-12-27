@@ -134,6 +134,12 @@ func (e *escBuilder) EraseToEndOfLine() {
 	e.buf = append(e.buf, 'K')
 }
 
+// QueryCursorPosition asks for a cursor position report (CSI row ; col R).
+func (e *escBuilder) QueryCursorPosition() {
+	e.writeCSI()
+	e.buf = append(e.buf, '6', 'n')
+}
+
 // HideCursor makes the cursor invisible.
 func (e *escBuilder) HideCursor() {
 	e.writeCSI()

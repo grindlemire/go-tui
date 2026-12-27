@@ -1,6 +1,11 @@
 package tui
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
+
+var sgrPattern = regexp.MustCompile("\x1b\\[[0-9;:]*m")
 
 func normalizeHistoryCapacity(historyCapacity int) int {
 	if historyCapacity < 0 {
@@ -271,6 +276,22 @@ func (s *inlineSession) finalizePartial(layout *inlineLayoutState) {
 	s.partialVisible = false
 }
 
+// rewrapPartial keeps only the part of the streaming line that sits on the last
+// row once the terminal has wrapped it at width.
+func (s *inlineSession) rewrapPartial(width int) {
+	if s.partialCol <= width {
+		return
+	}
+	line := string(s.partialLine)
+	rows := wrapInlineStyledRows(line, width)
+	last := rows[len(rows)-1]
+	text := sanitizeInlineText(last)
+	// Styles set on the earlier rows still apply to this one.
+	styles := strings.Join(sgrPattern.FindAllString(strings.TrimSuffix(line, last), -1), "")
+	s.partialLine = append(s.partialLine[:0], styles+last...)
+	s.partialCol = stringWidth(text)
+}
+
 func (s *inlineSession) appendRow(seq *strings.Builder, layout *inlineLayoutState, row string) {
 	if layout.rowsBelow > 0 && layout.contentStartRow+layout.visibleRows >= layout.historyCapacity {
 		s.pushWidgetDown(seq, layout)
@@ -322,7 +343,7 @@ func (s *inlineSession) appendRow(seq *strings.Builder, layout *inlineLayoutStat
 // row above it. Scrolling the rows in place avoids an erase and repaint.
 func (s *inlineSession) pushWidgetDown(seq *strings.Builder, layout *inlineLayoutState) {
 	top := layout.historyCapacity
-	inlineAppendScrollDown(seq, top, top+layout.widgetRows)
+	inlineAppendScrollDown(seq, top, top+layout.widgetRows, 1)
 	layout.historyCapacity++
 	layout.rowsBelow--
 	if layout.visibleRows == 0 {

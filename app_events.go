@@ -208,7 +208,10 @@ func (a *App) readInputEvents() {
 	}
 }
 
-func (a *App) syncInlineGeometryOnResize(width, termHeight int) {
+// estimateInlineGeometry assumes the terminal left its rows alone: the widget
+// moves with the bottom of the screen. Used when the terminal can't report where
+// the widget went.
+func (a *App) estimateInlineGeometry(width, termHeight int) {
 	oldStart := a.inlineStartRow
 	a.inlineStartRow = max(termHeight-a.inlineHeight, 0)
 	if a.inlineLayout.rowsBelow > 0 {

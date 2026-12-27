@@ -153,6 +153,14 @@ current := app.InlineHeight()
 
 The height is capped to the terminal height automatically, so you don't need to worry about requesting more rows than the terminal has.
 
+## Terminal Resizes
+
+When the window gets narrower, terminals wrap the widget's long rows onto extra lines and move everything around them. After a resize, go-tui asks the terminal where the cursor ended up, erases the widget there and redraws it under the output above. When the window grows, the widget and the output above it move down to the bottom together. That leaves blank rows at the top of the screen, which later output uses up. If the window shrinks before then, they scroll into the terminal's history. It waits until the size has held still for a moment, so dragging a window edge costs one redraw.
+
+Give the widget a relative width such as `w-full` rather than a width measured at startup, so that it follows the window.
+
+If the terminal doesn't answer, on Windows, or with `WithManualCursor`, go-tui assumes the rows stayed where they were. Narrowing the window can then leave pieces of the old widget in the output above.
+
 ## Alternate Screen
 
 Even when running in inline mode, you can temporarily jump to the alternate screen for an overlay UI. Think of it as a full-screen modal:

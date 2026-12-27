@@ -94,6 +94,10 @@ func (a *App) resumeTerminal() {
 		a.terminal.Clear()
 	}
 
+	// The shell moved the cursor, and the geometry above is for the current size.
+	a.inlineCursorKnown = false
+	a.inlineTermWidth, a.inlineTermHeight = a.terminal.Size()
+
 	a.terminal.HideCursor()
 
 	a.enableInputReporting()

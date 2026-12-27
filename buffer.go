@@ -554,20 +554,7 @@ func (b *Buffer) Diff() []CellChange {
 	for y := 0; y < b.height; y++ {
 		// Rightmost non-empty cell in the new (back) row. Everything past it is
 		// empty, so a trailing clear can replace per-cell space writes there.
-		lastContent := -1
-		for x := b.width - 1; x >= 0; x-- {
-			c := b.back[y*b.width+x]
-			if !c.IsEmpty() && !c.IsContinuation() {
-				lastContent = x
-				// A wide character also occupies the next column via its
-				// continuation cell. Keep that column inside the content region
-				// so the trailing erase can never clip the glyph's second half.
-				if c.Width == 2 && x+1 < b.width {
-					lastContent = x + 1
-				}
-				break
-			}
-		}
+		lastContent := b.contentWidth(b.back, y) - 1
 
 		// Emit changed cells up to and including the last content cell.
 		for x := 0; x <= lastContent; x++ {
@@ -594,6 +581,38 @@ func (b *Buffer) Diff() []CellChange {
 		}
 	}
 	return changes
+}
+
+// contentWidth returns the number of columns of row y up to its last non-empty
+// cell. A wide character counts both of its columns.
+func (b *Buffer) contentWidth(cells []Cell, y int) int {
+	for x := b.width - 1; x >= 0; x-- {
+		c := cells[y*b.width+x]
+		if !c.IsEmpty() && !c.IsContinuation() {
+			return min(x+max(int(c.Width), 1), b.width)
+		}
+	}
+	return 0
+}
+
+// wrappedRows returns how many rows painted row y takes in a terminal that
+// wraps it at cols columns.
+func (b *Buffer) wrappedRows(y, cols int) int {
+	width := b.contentWidth(b.front, y)
+	if cols < 2 || width <= cols {
+		return 1
+	}
+	rows, col := 1, 0
+	for x := 0; x < width; {
+		w := max(int(b.front[y*b.width+x].Width), 1)
+		if col+w > cols {
+			rows++
+			col = 0
+		}
+		col += w
+		x += w
+	}
+	return rows
 }
 
 // Swap copies the back buffer to the front buffer.

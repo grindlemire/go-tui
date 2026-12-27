@@ -5,6 +5,8 @@ package tui
 import (
 	"bytes"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -25,6 +27,8 @@ type stdinReader struct {
 	hasInterrupt  bool   // Whether interrupt is enabled
 
 	paused atomic.Bool // When true, PollEvent returns immediately
+
+	reports cursorReports
 }
 
 // Ensure stdinReader implements InterruptibleReader and PausableReader.
@@ -33,6 +37,7 @@ var (
 	_ PausableReader      = (*stdinReader)(nil)
 
 	_ bracketedPasteReader = (*stdinReader)(nil)
+	_ cursorReportReader   = (*stdinReader)(nil)
 )
 
 // NewEventReader creates an EventReader for the given terminal input.
@@ -42,6 +47,7 @@ func NewEventReader(in *os.File) (EventReader, error) {
 		fd:  int(in.Fd()),
 		buf: make([]byte, 256),
 	}
+	r.reports.ch = make(chan cursorCell, 1)
 	return r, nil
 }
 
@@ -107,6 +113,14 @@ func (r *stdinReader) PollEvent(timeout time.Duration) (Event, bool) {
 		r.partialBuf = nil
 	}
 
+	if !r.paste.active {
+		var held []byte
+		if data, held = r.reports.extract(data); len(held) > 0 {
+			r.partialBuf = append([]byte(nil), held...)
+			return nil, false
+		}
+	}
+
 	// Parse into events
 	events, remaining := r.paste.parse(data)
 	if len(remaining) > 0 {
@@ -158,6 +172,54 @@ func (r *stdinReader) Interrupt() error {
 }
 
 func (r *stdinReader) decodesBracketedPaste() {}
+
+func (r *stdinReader) expectCursorReport() <-chan cursorCell {
+	return r.reports.expect()
+}
+
+// cursorReports takes the terminal's cursor position reports out of the input.
+// They look the same as F3 with a modifier, so only as many are taken as were
+// asked for.
+type cursorReports struct {
+	ch      chan cursorCell
+	pending atomic.Int32
+}
+
+var (
+	cursorReportPattern = regexp.MustCompile("\x1b\\[([0-9]+);([0-9]+)R")
+	cursorReportPrefix  = regexp.MustCompile("^\x1b\\[[0-9]+(;[0-9]*)?$")
+)
+
+func (c *cursorReports) expect() <-chan cursorCell {
+	c.pending.Add(1)
+	select {
+	case <-c.ch: // An answer nobody waited for.
+	default:
+	}
+	return c.ch
+}
+
+// extract removes expected reports from data. If all of data may be the start
+// of one, it is returned as held, to be prepended to the next read.
+func (c *cursorReports) extract(data []byte) (rest, held []byte) {
+	for c.pending.Load() > 0 {
+		m := cursorReportPattern.FindSubmatchIndex(data)
+		if m == nil {
+			if cursorReportPrefix.Match(data) {
+				return nil, data
+			}
+			break
+		}
+		row, _ := strconv.Atoi(string(data[m[2]:m[3]]))
+		col, _ := strconv.Atoi(string(data[m[4]:m[5]]))
+		data = append(append([]byte(nil), data[:m[0]]...), data[m[1]:]...)
+		// Answers come in order, so only the last one is for the latest query.
+		if c.pending.Add(-1) == 0 {
+			c.ch <- cursorCell{row: row - 1, col: col - 1}
+		}
+	}
+	return data, nil
+}
 
 // pasteDecoder splits input into pastes and ordinary input. A paste is held
 // until its end marker arrives, however many reads that takes.

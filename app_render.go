@@ -19,6 +19,7 @@ func (a *App) Render() {
 // renderFrame performs the actual render cycle: clear buffer, re-render
 // components, render element tree, flush to terminal.
 func (a *App) renderFrame() {
+	a.syncInlineSize()
 	width, termHeight := a.terminal.Size()
 
 	// Determine the render height based on mode
@@ -37,6 +38,7 @@ func (a *App) renderFrame() {
 		} else if a.inlineHeight > 0 {
 			// Inline mode: keep buffer height fixed to inlineHeight.
 			a.syncInlineGeometryOnResize(width, termHeight)
+			width = a.buffer.Width()
 		} else {
 			// Full screen mode: resize buffer
 			a.buffer.Resize(width, termHeight)
@@ -66,6 +68,7 @@ func (a *App) renderFrame() {
 	// Re-read renderHeight in case SetInlineHeight was called during component render
 	if !a.inAlternateScreen && a.inlineHeight > 0 {
 		renderHeight = a.inlineHeight
+		width = a.buffer.Width()
 	}
 
 	// Reset the focused element's cursor capture before rendering, so an element
@@ -138,20 +141,23 @@ func (a *App) placeCursor() {
 	if a.manualCursor {
 		return
 	}
-	reporter, ok := a.focus.Focused().(CursorReporter)
-	if !ok {
-		a.terminal.HideCursor()
-		return
+	inline := !a.inAlternateScreen && a.inlineHeight > 0
+	x, y, vis := 0, 0, false
+	if reporter, ok := a.focus.Focused().(CursorReporter); ok {
+		x, y, vis = reporter.ReportCursor()
 	}
-	x, y, vis := reporter.ReportCursor()
 	if !vis {
 		a.terminal.HideCursor()
+		if _, ok := a.terminal.(cursorQuerier); ok && inline {
+			a.parkInlineCursor(0, 0)
+		}
 		return
 	}
-	if !a.inAlternateScreen && a.inlineHeight > 0 {
-		y += a.inlineStartRow
+	if inline {
+		a.parkInlineCursor(x, y)
+	} else {
+		a.terminal.SetCursor(x, y)
 	}
-	a.terminal.SetCursor(x, y)
 	a.terminal.ShowCursor()
 }
 
@@ -165,7 +171,9 @@ func (a *App) renderInline() {
 		height := a.buffer.Height()
 		changes = make([]CellChange, 0, width*height)
 		for y := range height {
-			for x := range width {
+			// The rows are cleared below. Trailing blanks are left unwritten,
+			// since a terminal would wrap them onto a new row when narrowed.
+			for x := range a.buffer.contentWidth(a.buffer.back, y) {
 				cell := a.buffer.Cell(x, y)
 				changes = append(changes, CellChange{X: x, Y: y + a.inlineStartRow, Cell: cell})
 			}

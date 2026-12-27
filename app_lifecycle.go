@@ -248,6 +248,7 @@ func (a *App) SetInlineHeight(rows int) {
 	if rows < 1 {
 		rows = 1
 	}
+	a.syncInlineSize()
 
 	// Get current terminal size
 	width, termHeight := a.terminal.Size()
@@ -274,6 +275,7 @@ func (a *App) SetInlineHeight(rows int) {
 
 	a.inlineHeight = rows
 	a.inlineStartRow = newStartRow
+	a.inlineCursorKnown = false // Its row is gone until the next frame
 	a.inlineLayout.rowsBelow = termHeight - newStartRow - rows
 	a.buffer.Resize(width, rows)
 	a.needsFullRedraw = true // Terminal position shifted, need full redraw
@@ -301,6 +303,7 @@ func (a *App) printAboveRaw(content string) {
 // through it: rows added while there is room below the widget push it down, so
 // the start row has to follow.
 func (a *App) appendInline(fn func(s *inlineSession, layout *inlineLayoutState, width int)) {
+	a.syncInlineSize()
 	width, termHeight := a.terminal.Size()
 	rowsBelow := max(termHeight-a.inlineStartRow-a.inlineHeight, 0)
 	if a.inlineHeight == 0 || a.inlineStartRow+rowsBelow < 1 {
@@ -326,6 +329,9 @@ func (a *App) appendInline(fn func(s *inlineSession, layout *inlineLayoutState, 
 	fn(a.inlineSession, layout, width)
 
 	a.inlineStartRow = layout.historyCapacity
+	if a.inlineCursorKnown {
+		a.parkInlineCursor(a.inlineCursorX, a.inlineCursorY)
+	}
 	a.MarkDirty()
 }
 

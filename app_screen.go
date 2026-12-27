@@ -10,6 +10,8 @@ func (a *App) EnterAlternateScreen() error {
 		return nil
 	}
 
+	a.syncInlineSize()
+
 	// Save current inline mode state for restoration
 	a.savedInlineHeight = a.inlineHeight
 	a.savedInlineStartRow = a.inlineStartRow
@@ -22,6 +24,9 @@ func (a *App) EnterAlternateScreen() error {
 	if a.inlineHeight > 0 {
 		a.terminal.SetCursor(0, a.inlineStartRow)
 		a.terminal.ClearToEnd()
+		// The terminal restores the cursor here on exit.
+		a.inlineCursorX, a.inlineCursorY = 0, 0
+		a.inlineCursorKnown = !a.manualCursor
 	}
 
 	// Enter alternate screen via terminal
@@ -73,6 +78,7 @@ func (a *App) ExitAlternateScreen() error {
 		a.inlineLayout.rowsBelow = max(height-a.inlineStartRow-a.inlineHeight, 0)
 		a.inlineLayout.clamp(a.inlineStartRow)
 		a.buffer.Resize(width, a.inlineHeight)
+		a.syncInlineSize()
 	} else {
 		// Was full-screen normal mode (started with alternate screen)
 		// Re-enter alternate screen since that's the normal state for full-screen apps

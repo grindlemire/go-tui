@@ -190,6 +190,13 @@ func (t *ANSITerminal) SetCursor(x, y int) {
 	t.out.Write(t.esc.Bytes())
 }
 
+// queryCursorPosition asks the terminal to report the cursor position on stdin.
+func (t *ANSITerminal) queryCursorPosition() {
+	t.esc.Reset()
+	t.esc.QueryCursorPosition()
+	t.out.Write(t.esc.Bytes())
+}
+
 // HideCursor makes the cursor invisible.
 func (t *ANSITerminal) HideCursor() {
 	t.esc.Reset()

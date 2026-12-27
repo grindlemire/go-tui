@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -36,6 +37,9 @@ func (a *App) setupInlineScreen(width, termHeight int) {
 
 	// Calculate where our inline region starts.
 	a.inlineStartRow = max(termHeight-a.inlineHeight, 0)
+	a.inlineTermWidth, a.inlineTermHeight = width, termHeight
+	a.rowsTruncate = terminalTruncatesRows()
+	a.cursorLagsWrap = os.Getenv("TERM_PROGRAM") == "vscode"
 	a.inlineSession = newInlineSession(a.terminal)
 
 	// Create buffer sized for inline region only.

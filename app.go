@@ -80,6 +80,17 @@ type App struct {
 	inlineSession      *inlineSession
 	activeStreamWriter *inlineStreamWriter
 
+	// Finding the widget after a resize (app_inline_resize.go): the terminal
+	// size the inline geometry was computed for, and the widget cell the cursor
+	// was left in.
+	inlineTermWidth, inlineTermHeight int
+	inlineCursorX, inlineCursorY      int
+	inlineCursorKnown                 bool
+	cursorReportsSeen                 bool // the terminal has answered a cursor query
+	cursorReportsDead                 bool // the terminal ignored the first cursor query
+	cursorLagsWrap                    bool // the terminal is xterm.js; see xtermJSCursorOffset
+	rowsTruncate                      bool // the terminal cuts rows off instead of wrapping them
+
 	// Overlay rendering
 	overlays []*overlayEntry
 	// A trapping overlay opened in a frame that never reached renderOverlays

@@ -727,7 +727,7 @@ app, _ := tui.NewApp(
 )
 ```
 
-`app.SetInlineHeight(rows)` resizes the widget at runtime. A shrinking widget stays directly under the output above it; later output or growth fills the blank rows below it first.
+`app.SetInlineHeight(rows)` resizes the widget at runtime. A shrinking widget stays directly under the output above it; later output or growth fills the blank rows below it first. Use a relative width (`w-full`) so the widget follows terminal resizes.
 
 Inline mode limitations: modals (`<modal>`) are not supported because the buffer covers only a partial terminal region. Use `app.EnterAlternateScreen()` to switch to full-screen before opening a modal, then `app.ExitAlternateScreen()` when it closes.
 
