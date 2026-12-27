@@ -5,19 +5,12 @@ import (
 	"os"
 
 	tui "github.com/grindlemire/go-tui"
-	"golang.org/x/term"
 )
 
 func main() {
-	// Get terminal width for text wrapping
-	width, _, err := term.GetSize(int(os.Stdout.Fd()))
-	if err != nil {
-		width = 80 // fallback
-	}
-
 	app, err := tui.NewApp(
 		tui.WithInlineHeight(3), // Start with 3, will grow as needed
-		tui.WithRootComponent(Chat(width)),
+		tui.WithRootComponent(Chat()),
 	)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)

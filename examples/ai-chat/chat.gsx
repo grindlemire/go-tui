@@ -11,7 +11,6 @@ import (
 
 type chat struct {
 	app          *tui.App
-	width        int
 	textareaRef  *tui.Ref
 	showSettings *tui.State[bool]
 	settingsView *settings.SettingsApp
@@ -27,9 +26,8 @@ type chat struct {
 	systemPrompt   *tui.State[string]
 }
 
-func Chat(width int) *chat {
+func Chat() *chat {
 	c := &chat{
-		width:        width,
 		textareaRef:  tui.NewRef(),
 		showSettings: tui.NewState(false),
 		streaming:    tui.NewState(false),
@@ -233,7 +231,7 @@ templ (c *chat) Render() {
 			ref={c.textareaRef}
 			autoFocus={true}
 			placeholder="Type a message..."
-			width={c.width - 2}
+			class="w-full"
 			border={tui.BorderRounded}
 			onSubmit={c.submit}
 		/>

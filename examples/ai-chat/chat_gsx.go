@@ -15,7 +15,6 @@ import (
 
 type chat struct {
 	app          *tui.App
-	width        int
 	textareaRef  *tui.Ref
 	showSettings *tui.State[bool]
 	settingsView *settings.SettingsApp
@@ -33,9 +32,8 @@ type chat struct {
 
 var agentGradient = tui.NewGradient(tui.BrightCyan, tui.BrightMagenta)
 
-func Chat(width int) *chat {
+func Chat() *chat {
 	c := &chat{
-		width:        width,
 		textareaRef:  tui.NewRef(),
 		showSettings: tui.NewState(false),
 		streaming:    tui.NewState(false),
@@ -241,9 +239,9 @@ func (c *chat) Render(app *tui.App) *tui.Element {
 			return tui.NewTextArea(
 				tui.WithTextAreaAutoFocus(true),
 				tui.WithTextAreaPlaceholder("Type a message..."),
-				tui.WithTextAreaWidth(c.width-2),
 				tui.WithTextAreaBorder(tui.BorderRounded),
 				tui.WithTextAreaOnSubmit(c.submit),
+				tui.WithTextAreaElementOptions(tui.WithWidthPercent(100.00)),
 			)
 		})
 		c.textareaRef.Set(__tui_2)
@@ -267,7 +265,6 @@ func (c *chat) updatePropsFields(fresh tui.Component) {
 		unbinder.UnbindApp()
 	}
 	c.app = f.app
-	c.width = f.width
 	c.settingsView = f.settingsView
 	c.streamWriter = f.streamWriter
 	c.cmd = f.cmd
